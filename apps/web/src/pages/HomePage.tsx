@@ -11,7 +11,7 @@ import {
   TrendingUp,
   Wand2,
 } from 'lucide-react';
-import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
+import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
 import type { CatalogProduct, HomeAggregates, TrendingProduct } from '@novatech/shared';
 import { CATEGORY_LABELS, CATEGORIES } from '@novatech/shared';
 import { fetchHomeAggregates } from '../api/home';
@@ -229,6 +229,12 @@ function Hero({ data }: { data: HomeAggregates }) {
   const bx = useTransform(sx, (v) => v * 14);
   const by = useTransform(sy, (v) => v * 10);
 
+  // Scroll-linked parallax: backdrop drifts slower, copy fades and lifts away.
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
+  const bgScroll = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : 160]);
+  const copyY = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : -80]);
+  const copyOpacity = useTransform(scrollYProgress, [0, 0.75], [1, reduce ? 1 : 0]);
+
   const totalProducts = data.categories.reduce((n, c) => n + c.count, 0);
   const spotlight = data.trending[0] ?? data.featured[0] ?? null;
 
@@ -240,7 +246,7 @@ function Hero({ data }: { data: HomeAggregates }) {
   };
 
   const line = (i: number) => ({
-    initial: reduce ? false : { opacity: 0, y: 28, filter: 'blur(8px)' },
+    initial: reduce ? { opacity: 0 } : { opacity: 0, y: 28, filter: 'blur(8px)' },
     animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
     transition: { duration: 0.8, delay: 0.15 + i * 0.12, ease: [0.16, 1, 0.3, 1] as const },
   });
@@ -249,10 +255,10 @@ function Hero({ data }: { data: HomeAggregates }) {
     <section
       ref={ref}
       onPointerMove={onMove}
-      className="grain relative isolate flex min-h-[640px] flex-col justify-center overflow-hidden bg-slate-950 lg:min-h-[740px]"
+      className="grain relative isolate flex min-h-[max(600px,calc(100svh-4rem))] flex-col justify-center overflow-hidden bg-slate-950"
     >
       {/* Layered backdrop: photo, aurora blobs, grid, legibility gradient */}
-      <div className="absolute inset-0 -z-10">
+      <motion.div style={{ y: bgScroll }} className="absolute inset-x-0 -top-40 bottom-0 -z-10">
         <motion.img
           src="/media/hero-bg.jpg"
           alt=""
@@ -265,9 +271,12 @@ function Hero({ data }: { data: HomeAggregates }) {
         <div className="grid-bg absolute inset-0" />
         <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/65 to-slate-950/10 sm:from-slate-950/85 sm:via-slate-950/50" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-slate-950/80 to-transparent" />
-      </div>
+      </motion.div>
 
-      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-10 px-5 pb-8 pt-14 sm:px-8 sm:pb-36 sm:pt-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:px-12">
+      <motion.div
+        style={{ y: copyY, opacity: copyOpacity }}
+        className="relative mx-auto grid w-full max-w-7xl items-center gap-10 px-5 pb-8 pt-14 sm:px-8 sm:pb-36 sm:pt-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:px-12"
+      >
         <div className="max-w-2xl text-left text-white">
           <motion.p
             {...line(0)}
@@ -280,7 +289,10 @@ function Hero({ data }: { data: HomeAggregates }) {
             Community-rated · live
           </motion.p>
 
-          <h1 className="mt-6 font-display text-[2.6rem] font-bold leading-[1.04] tracking-tight sm:text-6xl lg:text-7xl">
+          <h1
+            className="mt-6 font-display font-bold leading-[1.04] tracking-tight"
+            style={{ fontSize: 'clamp(2.5rem, min(5.6vw, 8.6vh), 5.25rem)' }}
+          >
             <motion.span {...line(1)} className="block">
               Gadget reviews,
             </motion.span>
@@ -360,7 +372,7 @@ function Hero({ data }: { data: HomeAggregates }) {
             </Link>
           </motion.div>
         )}
-      </div>
+      </motion.div>
 
       {/* Stats strip */}
       <div className="relative px-4 pb-6 sm:absolute sm:inset-x-0 sm:bottom-0 sm:px-8 lg:px-12">
