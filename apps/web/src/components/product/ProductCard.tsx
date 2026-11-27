@@ -8,6 +8,7 @@ import { cn } from '../../lib/cn';
 import { Badge } from '../ui/Badge';
 import { RatingDisplay } from '../ui/Ratings';
 import { WishlistButton } from './WishlistButton';
+import { CompareButton } from './CompareButton';
 import { ProgressiveImage } from '../ui/ProgressiveImage';
 import { mediaUrl } from '../../lib/media';
 
@@ -33,7 +34,7 @@ export function ProductCard({ product, className, footer }: ProductCardProps) {
     <Link
       to={`/p/${slug}`}
       className={cn(
-        'focus-ring group card block overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-card-hover dark:hover:border-brand-700',
+        'focus-ring glow-ring group card block overflow-hidden transition-all duration-300 hover:-translate-y-1.5 hover:shadow-card-hover',
         className,
       )}
     >
@@ -47,9 +48,14 @@ export function ProductCard({ product, className, footer }: ProductCardProps) {
           className="h-full w-full object-contain sm:object-cover transition-transform duration-500 group-hover:scale-105"
         />
         {/* Hover gradient sheen */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/0 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/30 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
         <div className="absolute left-3 top-3">
-          <Badge tone="neutral">{CATEGORY_LABELS[category]}</Badge>
+          <Badge tone="neutral" className="bg-white/90 text-slate-700 backdrop-blur dark:bg-slate-900/80 dark:text-slate-200">
+            {CATEGORY_LABELS[category]}
+          </Badge>
+        </div>
+        <div className="absolute right-3 top-3 z-20 md:translate-y-1 md:opacity-0 md:transition-all md:duration-300 md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+          <CompareButton product={product} />
         </div>
       </div>
 
@@ -57,7 +63,7 @@ export function ProductCard({ product, className, footer }: ProductCardProps) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">{brand}</p>
-            <h3 className="mt-1 truncate text-base font-bold text-ink transition-colors group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
+            <h3 className="mt-1 line-clamp-2 text-[15px] font-bold leading-snug sm:truncate sm:text-base text-ink transition-colors group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
               {name}
             </h3>
             <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-muted">{tagline}</p>

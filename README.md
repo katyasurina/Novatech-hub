@@ -32,6 +32,11 @@ A production-grade, community-driven gadget review & rating platform. Think "wri
 - **Fully shareable catalog** — search, category, min-rating, min/max price, sort, and pagination all live in the URL query string.
 - **Admin studio** — product CRUD + a review moderation queue (suspend/restore/hard-delete), Recharts dashboard, all behind a role guard.
 - **Wishlists, profiles & avatars** — per-user saves, public profile pages with stats, avatar uploads.
+- **Compare up to 4 products** — a floating tray follows you around; `/compare` shows price, live rating, review count and every spec side by side, crowns the best value in each row and can hide identical rows.
+- **Gadget finder** (`/finder`) — answer three questions (category, budget, priority) and get a ranked shortlist built from live catalog queries.
+- **Command palette** — `Ctrl/⌘ + K` (or `/`) opens instant product search and page jump, fully keyboard-driven.
+- **Recently viewed** — the home page remembers the products you opened (stored in the browser only).
+- **Motion & polish** — animated hero with parallax, scroll-reveal sections, animated score rings and counters, scroll-progress bar, mobile bottom tab bar, `prefers-reduced-motion` respected.
 - **Deployed and live** — frontend on Vercel (CDN), API on Render, database on Neon (serverless Postgres).
 
 ---

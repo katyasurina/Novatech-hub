@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, ChevronsUpDown, Package, Trash2, Zap } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, ChevronsUpDown, Link2, Package, Trash2, Zap } from 'lucide-react';
 import type { ReviewDto } from '@novatech/shared';
 import { CATEGORY_LABELS, REVIEW_SORTS, type ReviewSort } from '@novatech/shared';
 import { fetchProductDetail, fetchReviews } from '../api/product';
@@ -23,6 +23,8 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
 import { WishlistButton } from '../components/product/WishlistButton';
+import { CompareButton } from '../components/product/CompareButton';
+import { useRecentStore } from '../stores/recent';
 import { ReviewCard } from '../components/reviews/ReviewCard';
 import { ProgressiveImage } from '../components/ui/ProgressiveImage';
 import { ReviewForm } from '../components/reviews/ReviewForm';
@@ -71,6 +73,29 @@ export function ProductPage() {
       leaveProductRoom(pid);
     };
   }, [product?.id, slug, queryClient]);
+
+  // Remember this product for the "recently viewed" rail on the home page.
+  const pushRecent = useRecentStore((st) => st.push);
+  useEffect(() => {
+    if (!product) return;
+    pushRecent({
+      slug: product.slug,
+      name: product.name,
+      imageUrl: product.imageUrl,
+      brand: product.brand,
+      priceMinor: product.priceMinor,
+      currency: product.currency,
+    });
+  }, [product, pushRecent]);
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast.success('Link copied', 'Share it with a friend.');
+    } catch {
+      toast.error('Could not copy the link');
+    }
+  };
 
   const reviews = useQuery({
     queryKey: ['reviews', product?.id, reviewSort, reviewPage],
@@ -157,7 +182,7 @@ export function ProductPage() {
   const totalReviewPages = reviews.data?.totalPages ?? 0;
 
   return (
-    <div className="mx-auto max-w-7xl animate-fade-in px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-7xl animate-fade-in px-4 py-8 pb-28 sm:px-6 md:pb-8">
       {/* Back link (Rule 11) */}
       <button
         type="button"
@@ -249,9 +274,19 @@ export function ProductPage() {
               <WishlistButton product={product} className="h-10 w-10" />
             </div>
 
-            <p className="mt-4 text-2xl font-bold text-ink">
+            <p className="mt-4 font-display text-3xl font-bold tracking-tight text-ink">
               {formatMoney(product.priceMinor, product.currency)}
             </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <CompareButton product={product} label className="border border-line bg-surface-raised ring-0" />
+              <button
+                type="button"
+                onClick={() => void copyLink()}
+                className="focus-ring inline-flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface-raised px-3.5 text-xs font-semibold text-ink-muted transition-colors hover:text-indigo-600 dark:hover:text-indigo-300"
+              >
+                <Link2 className="h-4 w-4" aria-hidden="true" /> Copy link
+              </button>
+            </div>
             <p className="mt-0.5 text-xs text-ink-faint">
               Released {formatDate(product.releaseDate)}
             </p>

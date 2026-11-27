@@ -9,6 +9,10 @@ import { ScrollToTop } from './components/ScrollToTop';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Toaster } from './components/Toaster';
+import { CommandPalette } from './components/layout/CommandPalette';
+import { BottomNav } from './components/layout/BottomNav';
+import { CompareTray } from './components/product/CompareTray';
+import { ScrollProgress } from './components/motion/ScrollProgress';
 import Spinner from './components/ui/Spinner';
 import { HomePage } from './pages/HomePage';
 import { CatalogPage } from './pages/CatalogPage';
@@ -20,6 +24,8 @@ import { WishlistPage } from './pages/WishlistPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminPage } from './pages/AdminPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { ComparePage } from './pages/ComparePage';
+import { FinderPage } from './pages/FinderPage';
 
 /**
  * Session bootstrap + shell. We render the routed content only after the
@@ -34,6 +40,7 @@ function AppShell() {
   return (
     <>
       <ScrollToTop />
+      <ScrollProgress />
       <Header />
       <main className="min-h-[calc(100vh-4rem)]">
         {ready ? (
@@ -41,6 +48,8 @@ function AppShell() {
             <Route path="/" element={<HomePage />} />
             <Route path="/catalog" element={<CatalogPage />} />
             <Route path="/trending" element={<TrendingPage />} />
+            <Route path="/compare" element={<ComparePage />} />
+            <Route path="/finder" element={<FinderPage />} />
             <Route path="/p/:slug" element={<ProductPage />} />
             <Route path="/u/:username" element={<ProfilePage />} />
             <Route path="/login" element={<LoginPage />} />
@@ -70,6 +79,9 @@ function AppShell() {
         )}
       </main>
       <Footer />
+      <CompareTray />
+      <BottomNav />
+      <CommandPalette />
       <Toaster />
     </>
   );

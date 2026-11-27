@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Bookmark, Moon, Search, Settings, Sun, User as UserIcon, LogOut, Shell } from 'lucide-react';
 import { useAuthStore } from '../../stores/auth';
 import { useThemeStore, useIsDark } from '../../stores/theme';
+import { useCompareStore } from '../../stores/compare';
+import { usePaletteStore } from '../../stores/palette';
 import { logout as logoutRequest } from '../../api/auth';
 import { queryClient } from '../../lib/queryClient';
 import { toast } from '../../stores/toast';
@@ -13,71 +15,96 @@ import { mediaUrl } from '../../lib/media';
 const NAV = [
   { to: '/catalog', label: 'Catalog' },
   { to: '/trending', label: 'Trending' },
+  { to: '/finder', label: 'Finder' },
+  { to: '/compare', label: 'Compare' },
 ];
 
-/** Header — search, theme, auth-aware menu. Sticky with a subtle blur. */
+/** Header — nav, command-palette search, theme, auth-aware menu. Sticky; gains a shadow once scrolled. */
 export function Header() {
   const user = useAuthStore((s) => s.user);
   const setTheme = useThemeStore((s) => s.setTheme);
   const isDark = useIsDark();
-  const navigate = useNavigate();
-  const [query, setQuery] = useState('');
+  const openPalette = usePaletteStore((s) => s.setOpen);
+  const compareCount = useCompareStore((s) => s.items.length);
+  const [scrolled, setScrolled] = useState(false);
 
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    navigate(query.trim() ? `/catalog?q=${encodeURIComponent(query.trim())}` : '/catalog');
-  };
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/85 backdrop-blur-md">
+    <header
+      className={cn(
+        'sticky top-0 z-40 border-b bg-surface/80 backdrop-blur-xl transition-[border-color,box-shadow] duration-300',
+        scrolled ? 'border-line shadow-[0_8px_30px_-12px_rgb(0_0_0/0.25)]' : 'border-transparent',
+      )}
+    >
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
-        <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="NovaTech Hub home">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white">
+        <Link to="/" className="group flex shrink-0 items-center gap-2.5" aria-label="NovaTech Hub home">
+          <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-lg shadow-indigo-500/30 transition-transform duration-500 group-hover:rotate-[18deg]">
             <Shell className="h-5 w-5" aria-hidden="true" />
           </span>
-          <span className="hidden text-lg font-bold tracking-tight text-ink md:block">
-            NovaTech<span className="text-indigo-600 dark:text-indigo-400">Hub</span>
+          <span className="font-display text-lg font-bold tracking-tight text-ink">
+            NovaTech<span className="text-gradient-brand">Hub</span>
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+        <nav className="hidden items-center gap-0.5 md:flex" aria-label="Primary">
           {NAV.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
                 cn(
-                  'focus-ring rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                  isActive
-                    ? 'text-indigo-600 dark:text-indigo-300'
-                    : 'text-ink-muted hover:bg-slate-100 hover:text-ink dark:hover:bg-slate-800',
+                  'focus-ring relative rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  isActive ? 'text-ink' : 'text-ink-muted hover:text-ink',
                 )
               }
             >
-              {item.label}
+              {({ isActive }) => (
+                <>
+                  {item.label}
+                  {item.to === '/compare' && compareCount > 0 && (
+                    <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-fuchsia-500 px-1 text-[10px] font-bold text-white">
+                      {compareCount}
+                    </span>
+                  )}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'absolute inset-x-3 -bottom-px h-0.5 origin-left rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 transition-transform duration-300',
+                      isActive ? 'scale-x-100' : 'scale-x-0',
+                    )}
+                  />
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
 
-        <form onSubmit={onSubmit} role="search" className="relative ml-auto min-w-0 flex-1 max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" aria-hidden="true" />
-          <label htmlFor="header-search" className="sr-only">
-            Search products
-          </label>
-          <input
-            id="header-search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search gadgets, brands…"
-            className="h-9 w-full rounded-lg border border-line bg-surface-raised pl-9 pr-3 text-sm text-ink placeholder:text-ink-faint transition-colors focus:border-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30"
-          />
-        </form>
+        <button
+          type="button"
+          onClick={() => openPalette(true)}
+          aria-label="Search gadgets"
+          className="focus-ring group ml-auto hidden h-9 min-w-0 max-w-xs flex-1 items-center gap-2 rounded-xl border border-line bg-surface-raised px-3 text-sm text-ink-faint transition-colors hover:border-indigo-400 hover:text-ink-muted md:flex"
+        >
+          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1 truncate text-left">Search gadgets, brands…</span>
+          <kbd className="rounded-md border border-line px-1.5 py-0.5 text-[10px] font-semibold">
+            {isMac ? '⌘' : 'Ctrl'} K
+          </kbd>
+        </button>
 
-        <div className="flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-1.5 md:ml-0">
           {user && (
             <Link
               to="/wishlist"
-              className="focus-ring flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-slate-100 hover:text-ink dark:hover:bg-slate-800"
+              className="focus-ring hidden h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-slate-100 hover:text-ink sm:flex dark:hover:bg-slate-800"
               aria-label="My wishlist"
               title="Wishlist"
             >
@@ -104,7 +131,7 @@ export function Header() {
 
 function SignInLink() {
   return (
-    <Link to="/login" className="focus-ring ml-1 inline-flex h-9 items-center rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white transition-colors hover:bg-indigo-500">
+    <Link to="/login" className="focus-ring btn-shine ml-1 inline-flex h-9 items-center rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 transition-all hover:shadow-lg hover:shadow-indigo-500/40">
       Sign in
     </Link>
   );
