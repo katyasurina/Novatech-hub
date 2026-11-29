@@ -44,12 +44,12 @@ export function Header() {
         scrolled ? 'border-line shadow-[0_8px_30px_-12px_rgb(0_0_0/0.25)]' : 'border-transparent',
       )}
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+      <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
         <Link to="/" className="group flex shrink-0 items-center gap-2.5" aria-label="NovaTech Hub home">
-          <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-lg shadow-indigo-500/30 transition-transform duration-500 group-hover:rotate-[18deg]">
+          <span className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-lg shadow-indigo-500/30 transition-transform duration-500 group-hover:rotate-[18deg]">
             <Shell className="h-5 w-5" aria-hidden="true" />
           </span>
-          <span className="font-display text-lg font-bold tracking-tight text-ink">
+          <span className="font-display text-lg font-bold tracking-tight text-ink sm:text-xl">
             NovaTech<span className="text-gradient-brand">Hub</span>
           </span>
         </Link>
@@ -61,7 +61,7 @@ export function Header() {
               to={item.to}
               className={({ isActive }) =>
                 cn(
-                  'focus-ring relative rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  'focus-ring relative rounded-lg px-3.5 py-2 text-[15px] font-medium transition-colors lg:text-base',
                   isActive ? 'text-ink' : 'text-ink-muted hover:text-ink',
                 )
               }
@@ -91,7 +91,7 @@ export function Header() {
           type="button"
           onClick={() => openPalette(true)}
           aria-label="Search gadgets"
-          className="focus-ring group ml-auto hidden h-9 min-w-0 max-w-xs flex-1 items-center gap-2 rounded-xl border border-line bg-surface-raised px-3 text-sm text-ink-faint transition-colors hover:border-indigo-400 hover:text-ink-muted md:flex"
+          className="focus-ring group ml-auto hidden h-11 min-w-0 max-w-sm flex-1 items-center gap-2 rounded-xl border border-line bg-surface-raised px-3.5 text-[15px] text-ink-faint transition-colors hover:border-indigo-400 hover:text-ink-muted md:flex"
         >
           <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="flex-1 truncate text-left">Search gadgets, brands…</span>
@@ -131,7 +131,7 @@ export function Header() {
 
 function SignInLink() {
   return (
-    <Link to="/login" className="focus-ring btn-shine ml-1 inline-flex h-9 items-center rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 text-sm font-semibold text-white shadow-md shadow-indigo-500/25 transition-all hover:shadow-lg hover:shadow-indigo-500/40">
+    <Link to="/login" className="focus-ring btn-shine ml-1 inline-flex h-10 items-center rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 text-[15px] font-semibold text-white shadow-md shadow-indigo-500/25 transition-all hover:shadow-lg hover:shadow-indigo-500/40">
       Sign in
     </Link>
   );

@@ -62,11 +62,11 @@ export function ProductCard({ product, className, footer }: ProductCardProps) {
       <div className="p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">{brand}</p>
-            <h3 className="mt-1 line-clamp-2 text-[15px] font-bold leading-snug sm:truncate sm:text-base text-ink transition-colors group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
+            <p className="truncate text-[13px] font-semibold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">{brand}</p>
+            <h3 className="mt-1 line-clamp-2 text-[15px] font-bold leading-snug sm:truncate sm:text-lg text-ink transition-colors group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
               {name}
             </h3>
-            <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-muted">{tagline}</p>
+            <p className="mt-1 line-clamp-2 text-[15px] leading-relaxed text-ink-muted">{tagline}</p>
           </div>
           <WishlistButton product={product} className="shrink-0" />
         </div>
@@ -74,10 +74,10 @@ export function ProductCard({ product, className, footer }: ProductCardProps) {
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
           <div className="flex items-center gap-1.5">
             <RatingDisplay value={averageRating} showDenominator={false} />
-            <span className="text-sm tabular-nums text-ink-faint">({reviewCount})</span>
+            <span className="text-[15px] tabular-nums text-ink-faint">({reviewCount})</span>
             <MessageSquare className="hidden sm:block ml-1 h-3.5 w-3.5 shrink-0 text-ink-faint" aria-hidden="true" />
           </div>
-          <span className="ml-auto shrink-0 text-sm font-bold tabular-nums text-ink sm:text-base">
+          <span className="ml-auto shrink-0 text-sm font-bold tabular-nums text-ink sm:text-lg">
             {formatMoney(priceMinor, currency)}
           </span>
         </div>

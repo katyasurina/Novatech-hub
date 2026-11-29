@@ -226,8 +226,6 @@ function Hero({ data }: { data: HomeAggregates }) {
   const sy = useSpring(my, { stiffness: 80, damping: 20 });
   const fx = useTransform(sx, (v) => v * -22);
   const fy = useTransform(sy, (v) => v * -16);
-  const bx = useTransform(sx, (v) => v * 14);
-  const by = useTransform(sy, (v) => v * 10);
 
   // Scroll-linked parallax: backdrop drifts slower, copy fades and lifts away.
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
@@ -236,7 +234,7 @@ function Hero({ data }: { data: HomeAggregates }) {
   const copyOpacity = useTransform(scrollYProgress, [0, 0.75], [1, reduce ? 1 : 0]);
 
   const totalProducts = data.categories.reduce((n, c) => n + c.count, 0);
-  const spotlight = data.trending[0] ?? data.featured[0] ?? null;
+  const leaders = data.trending.slice(0, 3);
 
   const onMove = (e: React.PointerEvent) => {
     if (reduce || e.pointerType !== 'mouse' || !ref.current) return;
@@ -258,19 +256,12 @@ function Hero({ data }: { data: HomeAggregates }) {
       className="grain relative isolate flex min-h-[max(600px,calc(100svh-4rem))] flex-col justify-center overflow-hidden bg-slate-950"
     >
       {/* Layered backdrop: photo, aurora blobs, grid, legibility gradient */}
-      <motion.div style={{ y: bgScroll }} className="absolute inset-x-0 -top-40 bottom-0 -z-10">
-        <motion.img
-          src="/media/hero-bg.jpg"
-          alt=""
-          style={{ x: bx, y: by }}
-          className="animate-ken-burns h-full w-full scale-110 object-cover object-[65%_center] opacity-80 sm:object-center"
-        />
+      <motion.div style={{ y: bgScroll }} className="absolute inset-x-0 -top-40 bottom-0 -z-10 bg-[radial-gradient(120%_90%_at_20%_0%,#1e1b4b_0%,#0b0b1f_55%,#05050f_100%)]">
         <div className="animate-float absolute -left-24 top-10 h-[420px] w-[420px] rounded-full bg-indigo-500/40 blur-[110px]" />
         <div className="animate-float-slow absolute right-[8%] top-[18%] h-[360px] w-[360px] rounded-full bg-fuchsia-500/30 blur-[110px]" />
         <div className="animate-float absolute bottom-[-10%] left-[35%] h-[300px] w-[300px] rounded-full bg-amber-400/20 blur-[100px]" />
         <div className="grid-bg absolute inset-0" />
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/65 to-slate-950/10 sm:from-slate-950/85 sm:via-slate-950/50" />
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-slate-950/80 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-slate-950/80 to-transparent" />
       </motion.div>
 
       <motion.div
@@ -331,45 +322,65 @@ function Hero({ data }: { data: HomeAggregates }) {
           </motion.div>
         </div>
 
-        {/* Floating spotlight card (desktop) */}
-        {spotlight && (
+        {/* Live ranking card (desktop): a clean list, no photography */}
+        {leaders.length > 0 && (
           <motion.div
             style={{ x: fx, y: fy }}
-            initial={reduce ? false : { opacity: 0, scale: 0.92, y: 30 }}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 30 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.9, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
             className="hidden lg:block"
           >
-            <Link
-              to={`/p/${spotlight.slug}`}
-              className="focus-ring glass group relative block overflow-hidden rounded-3xl p-4 text-white shadow-2xl shadow-black/40 transition-transform duration-500 hover:-translate-y-1"
-            >
-              <div className="relative overflow-hidden rounded-2xl">
-                <ProgressiveImage
-                  src={mediaUrl(spotlight.imageUrl)}
-                  alt={spotlight.name}
-                  eager
-                  className="aspect-[4/3] w-full transition-transform duration-700 group-hover:scale-105"
-                />
-                <span className="absolute left-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-slate-950/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider backdrop-blur">
-                  <TrendingUp className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" /> #1 trending
+            <div className="glass rounded-3xl p-6 text-white shadow-2xl shadow-black/40">
+              <div className="flex items-center justify-between">
+                <p className="flex items-center gap-2 font-display text-lg font-bold">
+                  <TrendingUp className="h-5 w-5 text-amber-300" aria-hidden="true" /> Live ranking
+                </p>
+                <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-emerald-300">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" /> updating
                 </span>
               </div>
-              <div className="mt-4 flex items-end justify-between gap-4 px-1 pb-1">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-violet-200">{spotlight.brand}</p>
-                  <p className="truncate font-display text-xl font-bold">{spotlight.name}</p>
-                  <p className="mt-1 flex items-center gap-1.5 text-sm text-white/70">
-                    <Star className="h-4 w-4 fill-amber-300 text-amber-300" aria-hidden="true" />
-                    {spotlight.averageRating?.toFixed(1) ?? '—'} · {spotlight.reviewCount} reviews
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-[11px] uppercase tracking-widest text-white/50">Score</p>
-                  <p className="font-display text-4xl font-bold leading-none tabular-nums">{spotlight.score.toFixed(1)}</p>
-                </div>
-              </div>
-            </Link>
+              <ol className="mt-5 space-y-3">
+                {leaders.map((p, i) => (
+                  <motion.li
+                    key={p.id}
+                    initial={reduce ? { opacity: 0 } : { opacity: 0, x: 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.6, delay: 0.9 + i * 0.12, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    <Link
+                      to={`/p/${p.slug}`}
+                      className="focus-ring group flex items-center gap-4 rounded-2xl bg-white/[0.06] p-3 transition-colors hover:bg-white/[0.12]"
+                    >
+                      <span className="w-6 text-center font-display text-xl font-bold text-white/50">{i + 1}</span>
+                      <img
+                        src={mediaUrl(p.imageUrl)}
+                        alt=""
+                        className="h-12 w-12 shrink-0 rounded-xl bg-white/10 object-cover"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">{p.name}</span>
+                        <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/10">
+                          <motion.span
+                            className="block h-full rounded-full bg-gradient-to-r from-indigo-400 to-fuchsia-400"
+                            initial={{ width: 0 }}
+                            animate={{ width: `${Math.min(100, p.score * 10)}%` }}
+                            transition={{ duration: 1.1, delay: 1.2 + i * 0.12, ease: [0.16, 1, 0.3, 1] }}
+                          />
+                        </span>
+                      </span>
+                      <span className="font-display text-2xl font-bold tabular-nums">{p.score.toFixed(1)}</span>
+                    </Link>
+                  </motion.li>
+                ))}
+              </ol>
+              <Link
+                to="/trending"
+                className="focus-ring mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-violet-200 hover:text-white"
+              >
+                Full ranking <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
           </motion.div>
         )}
       </motion.div>

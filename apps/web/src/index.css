@@ -208,8 +208,9 @@
   50% { background-position: 100% 50%; }
 }
 
-/* Scale the whole UI up on big monitors: every size is rem-based, so this one
-   rule makes text, spacing and the 7xl container grow together. */
-@media (min-width: 1600px) { html { font-size: 17px; } }
-@media (min-width: 1900px) { html { font-size: 18px; } }
-@media (min-width: 2400px) { html { font-size: 20px; } }
+/* Scale the whole UI up on big monitors: every size is rem-based, so these
+   rules make text, spacing and the 7xl container grow together. */
+@media (min-width: 1280px) { html { font-size: 17px; } }
+@media (min-width: 1600px) { html { font-size: 18.5px; } }
+@media (min-width: 1900px) { html { font-size: 20px; } }
+@media (min-width: 2400px) { html { font-size: 22px; } }
