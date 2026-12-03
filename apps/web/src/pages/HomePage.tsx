@@ -6,13 +6,11 @@ import {
   Flame,
   Sparkles,
   ShieldCheck,
-  Star,
   TrendingUp,
   Wand2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import type { CatalogProduct, HomeAggregates, TrendingProduct } from '@novatech/shared';
+import { motion, useReducedMotion } from 'framer-motion';
+import type { CatalogProduct, TrendingProduct } from '@novatech/shared';
 import { CATEGORY_LABELS, CATEGORIES } from '@novatech/shared';
 import { fetchHomeAggregates } from '../api/home';
 import { SkeletonList } from '../components/ui/Skeleton';
@@ -26,7 +24,7 @@ import { Reveal } from '../components/motion/Reveal';
 import { useRecentStore } from '../stores/recent';
 import { CATEGORY_ICONS, CATEGORY_TINTS } from '../lib/categoryIcons';
 import { mediaUrl } from '../lib/media';
-import { formatMoney, formatRating } from '../lib/format';
+import { formatMoney } from '../lib/format';
 import { cn } from '../lib/cn';
 
 const HOME_KEY = ['home'] as const;
@@ -52,7 +50,7 @@ export function HomePage() {
 
   return (
     <div className="animate-fade-in pb-24 md:pb-20">
-      <Hero data={data} />
+      <Hero />
       <CategoryMarquee />
 
       {data.featured.length > 0 && (
@@ -216,41 +214,8 @@ function ScoreRing({ score }: { score: number }) {
   );
 }
 
-const SHOWCASE_INTERVAL = 4200;
-
-/**
- * Products that take turns on the hero stage: everything the home payload
- * carries, de-duplicated, best-rated first. Products sitting at the flat 7.2
- * seed score go last so the stage opens on something that stands out.
- */
-function pickShowcase(data: HomeAggregates): TrendingProduct[] {
-  const seen = new Set<string>();
-  const pool: TrendingProduct[] = [];
-  for (const p of [
-    ...data.featured,
-    ...data.trending,
-    ...data.categories.map((c) => c.bestSeller).filter((p): p is TrendingProduct => p !== null),
-  ]) {
-    if (!seen.has(p.id)) {
-      seen.add(p.id);
-      pool.push(p);
-    }
-  }
-  const flat = (p: TrendingProduct) =>
-    p.score.toFixed(1) === '7.2' || (p.averageRating !== null && p.averageRating.toFixed(1) === '7.2');
-  return pool
-    .sort(
-      (a, b) =>
-        Number(flat(a)) - Number(flat(b)) ||
-        (b.averageRating ?? 0) - (a.averageRating ?? 0) ||
-        b.reviewCount - a.reviewCount,
-    )
-    .slice(0, 6);
-}
-
-function Hero({ data }: { data: HomeAggregates }) {
+function Hero() {
   const reduce = useReducedMotion();
-  const items = pickShowcase(data);
 
   const line = (i: number) => ({
     initial: reduce ? { opacity: 0 } : { opacity: 0, y: 28, filter: 'blur(8px)' },
@@ -259,20 +224,22 @@ function Hero({ data }: { data: HomeAggregates }) {
   });
 
   return (
-    <section className="grain relative isolate overflow-hidden bg-[#07050f]">
-      {/* Static backdrop: deep violet falloff toward the stage. Never changes. */}
-      <div
+    <section className="relative isolate overflow-hidden bg-[#07050f]">
+      {/* Photo backdrop: neon ring + podium with gadgets, anchored right */}
+      <motion.div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-[radial-gradient(70%_80%_at_72%_45%,#2a1250_0%,#130a29_45%,#07050f_80%)]"
+        initial={{ opacity: 0, scale: 1.04 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+        className="absolute inset-0 -z-10 bg-cover bg-[position:70%_center] bg-no-repeat lg:bg-right"
+        style={{ backgroundImage: `url(/media/hero-bg.jpg)` }}
       />
-      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-[#07050f] to-transparent" />
+      {/* Keep the copy legible on narrow screens where the photo sits behind it */}
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#07050f] via-[#07050f]/70 to-transparent lg:via-[#07050f]/20" />
 
-      <div className="mx-auto grid w-full max-w-7xl items-center gap-6 px-5 pb-14 pt-12 sm:px-8 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-4 lg:px-12 lg:py-10">
-        <div className="relative z-10 max-w-2xl text-white">
-          <motion.p
-            {...line(0)}
-            className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-300"
-          >
+      <div className="mx-auto flex w-full max-w-7xl items-center px-5 py-20 sm:px-8 lg:min-h-[calc(100svh-4rem)] lg:px-12">
+        <div className="max-w-xl text-white">
+          <motion.p {...line(0)} className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-300">
             Community-rated
           </motion.p>
 
@@ -283,7 +250,7 @@ function Hero({ data }: { data: HomeAggregates }) {
             <motion.span {...line(1)} className="block">
               Gadget reviews,
             </motion.span>
-            <motion.span {...line(2)} className="block bg-gradient-to-r from-violet-300 via-violet-400 to-fuchsia-300 bg-clip-text pb-1 text-transparent">
+            <motion.span {...line(2)} className="block text-violet-400">
               honestly averaged
             </motion.span>
             <motion.span {...line(3)} className="block">
@@ -291,7 +258,7 @@ function Hero({ data }: { data: HomeAggregates }) {
             </motion.span>
           </h1>
 
-          <motion.p {...line(4)} className="mt-6 max-w-md text-base text-white/70 sm:text-lg">
+          <motion.p {...line(4)} className="mt-6 max-w-md text-base text-white/75 sm:text-lg">
             Every score you see is computed in real time from real reviews — no sponsored scores, no rounded hype.
           </motion.p>
 
@@ -315,155 +282,8 @@ function Hero({ data }: { data: HomeAggregates }) {
             </Button>
           </motion.div>
         </div>
-
-        {items.length > 0 && <ShowcaseStage items={items} />}
       </div>
     </section>
-  );
-}
-
-/**
- * Neon ring + podium that stay put while products take turns on it.
- * Auto-advances, pauses on hover/focus, and dots let you jump to any product.
- */
-function ShowcaseStage({ items }: { items: TrendingProduct[] }) {
-  const reduce = useReducedMotion();
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const current = items[index % items.length]!;
-
-  useEffect(() => {
-    if (paused || reduce || items.length < 2) return;
-    const t = window.setTimeout(() => setIndex((i) => (i + 1) % items.length), SHOWCASE_INTERVAL);
-    return () => window.clearTimeout(t);
-  }, [index, paused, reduce, items.length]);
-
-  const ease = [0.16, 1, 0.3, 1] as const;
-
-  return (
-    <motion.div
-      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 40 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 1, delay: 0.35, ease }}
-      className="relative mx-auto aspect-[1/0.92] w-full max-w-[640px]"
-      onPointerEnter={() => setPaused(true)}
-      onPointerLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={() => setPaused(false)}
-    >
-      {/* Glow pooled behind the ring */}
-      <div aria-hidden="true" className="absolute left-1/2 top-[40%] h-[62%] w-[62%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-700/25 blur-[100px]" />
-
-      {/* Neon ring */}
-      <div
-        aria-hidden="true"
-        className="absolute left-1/2 top-[2%] aspect-square w-[72%] -translate-x-1/2 rounded-full border-[3px] border-violet-50"
-        style={{
-          boxShadow:
-            '0 0 4px 1px #ede9fe, 0 0 16px 3px #a78bfa, 0 0 46px 8px rgba(139,92,246,.6), inset 0 0 4px 1px #ede9fe, inset 0 0 18px 3px rgba(167,139,250,.55)',
-        }}
-      />
-
-      {/* Podium: lower tier, upper tier, rim light */}
-      <div aria-hidden="true" className="absolute bottom-[2%] left-1/2 h-[17%] w-[96%] -translate-x-1/2">
-        <div className="absolute inset-x-0 bottom-0 h-[78%] rounded-[50%] bg-gradient-to-b from-[#3a2470] via-[#1c1138] to-[#0a0616] shadow-[0_40px_90px_-10px_rgba(124,58,237,.6)]" />
-        <div className="absolute inset-x-0 top-[6%] h-[64%] rounded-[50%] bg-[radial-gradient(60%_80%_at_50%_20%,#5a3a9e_0%,#2a1a52_60%,#1a1033_100%)] shadow-[inset_0_2px_0_rgba(221,214,254,.55),0_0_28px_rgba(139,92,246,.45)]" />
-      </div>
-      <div aria-hidden="true" className="absolute bottom-[9%] left-1/2 h-[17%] w-[76%] -translate-x-1/2">
-        <div className="absolute inset-x-0 bottom-0 h-[72%] rounded-[50%] bg-gradient-to-b from-[#4a2f8a] via-[#24164a] to-[#120a24]" />
-        <div className="absolute inset-x-0 top-0 h-[66%] rounded-[50%] bg-[radial-gradient(55%_80%_at_50%_25%,#7c5cd6_0%,#3b2378_50%,#1f1240_100%)] shadow-[inset_0_2px_0_rgba(237,233,254,.75),0_0_36px_rgba(167,139,250,.55)]" />
-        {/* Light flash across the podium every time a product lands */}
-        <motion.div
-          key={`flash-${index}`}
-          className="absolute inset-x-[12%] top-[4%] h-[56%] rounded-[50%] bg-violet-300/40 blur-xl"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: [0, 0.9, 0] }}
-          transition={{ duration: 1.1, delay: 0.35, ease: 'easeOut' }}
-        />
-      </div>
-
-      {/* The product on stage */}
-      <div className="absolute bottom-[19%] left-1/2 w-[54%] -translate-x-1/2" style={{ perspective: 1200 }}>
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div
-            key={current.id}
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -70, rotateY: -28, scale: 0.85, filter: 'blur(6px)' }}
-            animate={{ opacity: 1, y: 0, rotateY: 0, scale: 1, filter: 'blur(0px)' }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: 30, rotateY: 28, scale: 0.85, filter: 'blur(6px)' }}
-            transition={{ duration: 0.85, ease }}
-          >
-            <motion.div
-              animate={reduce ? undefined : { y: [0, -10, 0] }}
-              transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-            >
-              <Link
-                to={`/p/${current.slug}`}
-                className="focus-ring group block overflow-hidden rounded-[1.75rem] bg-white shadow-[0_30px_60px_-15px_rgba(0,0,0,.7),0_0_50px_-5px_rgba(139,92,246,.55)] ring-1 ring-white/20"
-                aria-label={`${current.name} — ${formatRating(current.averageRating ?? current.score)} out of 10`}
-              >
-                <img
-                  src={mediaUrl(current.imageUrl)}
-                  alt=""
-                  className="aspect-[4/3] w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                />
-              </Link>
-            </motion.div>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-
-      {/* Name + score tag, swaps in sync with the product */}
-      <div className="absolute right-0 top-[8%] z-10 sm:right-[-2%]">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={current.id}
-            initial={reduce ? { opacity: 0 } : { opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, x: -12 }}
-            transition={{ duration: 0.5, ease }}
-            className="glass flex items-center gap-3 rounded-2xl py-2.5 pl-4 pr-3 text-white shadow-2xl shadow-black/40"
-          >
-            <span className="min-w-0">
-              <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-200/80">
-                {current.brand}
-              </span>
-              <span className="block max-w-[11rem] truncate font-display text-base font-bold">{current.name}</span>
-            </span>
-            <span className="flex items-center gap-1 rounded-xl bg-white/10 px-2.5 py-1.5 font-display text-lg font-bold tabular-nums">
-              <Star className="h-4 w-4 fill-amber-300 text-amber-300" aria-hidden="true" />
-              {formatRating(current.averageRating ?? current.score)}
-            </span>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-
-      {/* Progress dots */}
-      {items.length > 1 && (
-        <div className="absolute inset-x-0 -bottom-3 flex justify-center gap-2" role="tablist" aria-label="Showcased products">
-          {items.map((p, i) => (
-            <button
-              key={p.id}
-              type="button"
-              role="tab"
-              aria-selected={i === index}
-              aria-label={p.name}
-              onClick={() => setIndex(i)}
-              className="focus-ring relative h-1.5 w-8 overflow-hidden rounded-full bg-white/15"
-            >
-              {i === index && (
-                <motion.span
-                  key={`bar-${index}-${paused}`}
-                  className="absolute inset-y-0 left-0 rounded-full bg-violet-300"
-                  initial={{ width: paused || reduce ? '100%' : '0%' }}
-                  animate={{ width: '100%' }}
-                  transition={{ duration: paused || reduce ? 0 : SHOWCASE_INTERVAL / 1000, ease: 'linear' }}
-                />
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-    </motion.div>
   );
 }
 
