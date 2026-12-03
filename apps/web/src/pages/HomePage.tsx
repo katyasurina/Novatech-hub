@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -11,7 +10,8 @@ import {
   TrendingUp,
   Wand2,
 } from 'lucide-react';
-import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { CatalogProduct, HomeAggregates, TrendingProduct } from '@novatech/shared';
 import { CATEGORY_LABELS, CATEGORIES } from '@novatech/shared';
 import { fetchHomeAggregates } from '../api/home';
@@ -23,11 +23,10 @@ import { ScoreBreakdown } from '../components/product/ScoreBreakdown';
 import { Button } from '../components/ui/Button';
 import { ProgressiveImage } from '../components/ui/ProgressiveImage';
 import { Reveal } from '../components/motion/Reveal';
-import { Counter } from '../components/motion/Counter';
 import { useRecentStore } from '../stores/recent';
 import { CATEGORY_ICONS, CATEGORY_TINTS } from '../lib/categoryIcons';
 import { mediaUrl } from '../lib/media';
-import { formatMoney } from '../lib/format';
+import { formatMoney, formatRating } from '../lib/format';
 import { cn } from '../lib/cn';
 
 const HOME_KEY = ['home'] as const;
@@ -217,31 +216,41 @@ function ScoreRing({ score }: { score: number }) {
   );
 }
 
+const SHOWCASE_INTERVAL = 4200;
+
+/**
+ * Products that take turns on the hero stage: everything the home payload
+ * carries, de-duplicated, best-rated first. Products sitting at the flat 7.2
+ * seed score go last so the stage opens on something that stands out.
+ */
+function pickShowcase(data: HomeAggregates): TrendingProduct[] {
+  const seen = new Set<string>();
+  const pool: TrendingProduct[] = [];
+  for (const p of [
+    ...data.featured,
+    ...data.trending,
+    ...data.categories.map((c) => c.bestSeller).filter((p): p is TrendingProduct => p !== null),
+  ]) {
+    if (!seen.has(p.id)) {
+      seen.add(p.id);
+      pool.push(p);
+    }
+  }
+  const flat = (p: TrendingProduct) =>
+    p.score.toFixed(1) === '7.2' || (p.averageRating !== null && p.averageRating.toFixed(1) === '7.2');
+  return pool
+    .sort(
+      (a, b) =>
+        Number(flat(a)) - Number(flat(b)) ||
+        (b.averageRating ?? 0) - (a.averageRating ?? 0) ||
+        b.reviewCount - a.reviewCount,
+    )
+    .slice(0, 6);
+}
+
 function Hero({ data }: { data: HomeAggregates }) {
   const reduce = useReducedMotion();
-  const ref = useRef<HTMLElement>(null);
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const sx = useSpring(mx, { stiffness: 80, damping: 20 });
-  const sy = useSpring(my, { stiffness: 80, damping: 20 });
-  const fx = useTransform(sx, (v) => v * -22);
-  const fy = useTransform(sy, (v) => v * -16);
-
-  // Scroll-linked parallax: backdrop drifts slower, copy fades and lifts away.
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
-  const bgScroll = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : 160]);
-  const copyY = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : -80]);
-  const copyOpacity = useTransform(scrollYProgress, [0, 0.75], [1, reduce ? 1 : 0]);
-
-  const totalProducts = data.categories.reduce((n, c) => n + c.count, 0);
-  const leaders = data.trending.slice(0, 3);
-
-  const onMove = (e: React.PointerEvent) => {
-    if (reduce || e.pointerType !== 'mouse' || !ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    mx.set((e.clientX - r.left) / r.width - 0.5);
-    my.set((e.clientY - r.top) / r.height - 0.5);
-  };
+  const items = pickShowcase(data);
 
   const line = (i: number) => ({
     initial: reduce ? { opacity: 0 } : { opacity: 0, y: 28, filter: 'blur(8px)' },
@@ -250,60 +259,47 @@ function Hero({ data }: { data: HomeAggregates }) {
   });
 
   return (
-    <section
-      ref={ref}
-      onPointerMove={onMove}
-      className="grain relative isolate flex min-h-[max(600px,calc(100svh-4rem))] flex-col justify-center overflow-hidden bg-slate-950"
-    >
-      {/* Layered backdrop: photo, aurora blobs, grid, legibility gradient */}
-      <motion.div style={{ y: bgScroll }} className="absolute inset-x-0 -top-40 bottom-0 -z-10 bg-[radial-gradient(120%_90%_at_20%_0%,#1e1b4b_0%,#0b0b1f_55%,#05050f_100%)]">
-        <div className="animate-float absolute -left-24 top-10 h-[420px] w-[420px] rounded-full bg-indigo-500/40 blur-[110px]" />
-        <div className="animate-float-slow absolute right-[8%] top-[18%] h-[360px] w-[360px] rounded-full bg-fuchsia-500/30 blur-[110px]" />
-        <div className="animate-float absolute bottom-[-10%] left-[35%] h-[300px] w-[300px] rounded-full bg-amber-400/20 blur-[100px]" />
-        <div className="grid-bg absolute inset-0" />
-                <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-slate-950/80 to-transparent" />
-      </motion.div>
+    <section className="grain relative isolate overflow-hidden bg-[#07050f]">
+      {/* Static backdrop: deep violet falloff toward the stage. Never changes. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 bg-[radial-gradient(70%_80%_at_72%_45%,#2a1250_0%,#130a29_45%,#07050f_80%)]"
+      />
+      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-[#07050f] to-transparent" />
 
-      <motion.div
-        style={{ y: copyY, opacity: copyOpacity }}
-        className="relative mx-auto grid w-full max-w-7xl items-center gap-10 px-5 pb-8 pt-14 sm:px-8 sm:pb-36 sm:pt-16 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:px-12"
-      >
-        <div className="max-w-2xl text-left text-white">
+      <div className="mx-auto grid w-full max-w-7xl items-center gap-6 px-5 pb-14 pt-12 sm:px-8 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] lg:gap-4 lg:px-12 lg:py-10">
+        <div className="relative z-10 max-w-2xl text-white">
           <motion.p
             {...line(0)}
-            className="glass inline-flex items-center gap-2.5 rounded-full px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-violet-200"
+            className="text-xs font-semibold uppercase tracking-[0.22em] text-violet-300"
           >
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping-soft absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-            </span>
-            Community-rated · live
+            Community-rated
           </motion.p>
 
           <h1
-            className="mt-6 font-display font-bold leading-[1.04] tracking-tight"
-            style={{ fontSize: 'clamp(2.5rem, min(5.6vw, 8.6vh), 5.25rem)' }}
+            className="mt-4 font-display font-bold leading-[1.04] tracking-tight"
+            style={{ fontSize: 'clamp(2.5rem, min(4.6vw, 8vh), 4.4rem)' }}
           >
             <motion.span {...line(1)} className="block">
               Gadget reviews,
             </motion.span>
-            <motion.span {...line(2)} className="text-gradient block pb-1">
+            <motion.span {...line(2)} className="block bg-gradient-to-r from-violet-300 via-violet-400 to-fuchsia-300 bg-clip-text pb-1 text-transparent">
               honestly averaged
             </motion.span>
-            <motion.span {...line(3)} className="block text-white/95">
+            <motion.span {...line(3)} className="block">
               by the people who use them.
             </motion.span>
           </h1>
 
-          <motion.p {...line(4)} className="mt-6 max-w-md text-base text-white/75 sm:text-lg">
-            Every score is computed in real time from real reviews — no sponsored scores, no rounded hype.
+          <motion.p {...line(4)} className="mt-6 max-w-md text-base text-white/70 sm:text-lg">
+            Every score you see is computed in real time from real reviews — no sponsored scores, no rounded hype.
           </motion.p>
 
           <motion.div {...line(5)} className="mt-9 flex flex-wrap items-center gap-3 sm:gap-4">
             <Button
               asChild
               size="lg"
-              className="btn-shine bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white shadow-xl shadow-violet-600/40 transition-all hover:-translate-y-0.5 hover:shadow-violet-500/60"
+              className="bg-violet-600 text-white shadow-xl shadow-violet-600/40 transition-all hover:-translate-y-0.5 hover:bg-violet-500"
             >
               <Link to="/catalog">
                 Browse the catalog <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -313,102 +309,161 @@ function Hero({ data }: { data: HomeAggregates }) {
               asChild
               size="lg"
               variant="outline"
-              className="glass border-white/25 text-white hover:border-white/50 hover:bg-white/15 hover:text-white"
+              className="border-white/15 bg-white/[0.04] text-white hover:border-white/40 hover:bg-white/10 hover:text-white"
             >
-              <Link to="/finder">
-                <Wand2 className="h-4 w-4" aria-hidden="true" /> Find my gadget
-              </Link>
+              <Link to="/trending">What&rsquo;s trending</Link>
             </Button>
           </motion.div>
         </div>
 
-        {/* Live ranking card (desktop): a clean list, no photography */}
-        {leaders.length > 0 && (
-          <motion.div
-            style={{ x: fx, y: fy }}
-            initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 30 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.9, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            className="hidden lg:block"
-          >
-            <div className="glass rounded-3xl p-6 text-white shadow-2xl shadow-black/40">
-              <div className="flex items-center justify-between">
-                <p className="flex items-center gap-2 font-display text-lg font-bold">
-                  <TrendingUp className="h-5 w-5 text-amber-300" aria-hidden="true" /> Live ranking
-                </p>
-                <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-emerald-300">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400" /> updating
-                </span>
-              </div>
-              <ol className="mt-5 space-y-3">
-                {leaders.map((p, i) => (
-                  <motion.li
-                    key={p.id}
-                    initial={reduce ? { opacity: 0 } : { opacity: 0, x: 24 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.6, delay: 0.9 + i * 0.12, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <Link
-                      to={`/p/${p.slug}`}
-                      className="focus-ring group flex items-center gap-4 rounded-2xl bg-white/[0.06] p-3 transition-colors hover:bg-white/[0.12]"
-                    >
-                      <span className="w-6 text-center font-display text-xl font-bold text-white/50">{i + 1}</span>
-                      <img
-                        src={mediaUrl(p.imageUrl)}
-                        alt=""
-                        className="h-12 w-12 shrink-0 rounded-xl bg-white/10 object-cover"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{p.name}</span>
-                        <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-white/10">
-                          <motion.span
-                            className="block h-full rounded-full bg-gradient-to-r from-indigo-400 to-fuchsia-400"
-                            initial={{ width: 0 }}
-                            animate={{ width: `${Math.min(100, p.score * 10)}%` }}
-                            transition={{ duration: 1.1, delay: 1.2 + i * 0.12, ease: [0.16, 1, 0.3, 1] }}
-                          />
-                        </span>
-                      </span>
-                      <span className="font-display text-2xl font-bold tabular-nums">{p.score.toFixed(1)}</span>
-                    </Link>
-                  </motion.li>
-                ))}
-              </ol>
-              <Link
-                to="/trending"
-                className="focus-ring mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-violet-200 hover:text-white"
-              >
-                Full ranking <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-          </motion.div>
-        )}
-      </motion.div>
-
-      {/* Stats strip */}
-      <div className="relative px-4 pb-6 sm:absolute sm:inset-x-0 sm:bottom-0 sm:px-8 lg:px-12">
-        <motion.dl
-          initial={reduce ? false : { opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.9, ease: [0.16, 1, 0.3, 1] }}
-          className="glass mx-auto grid max-w-7xl grid-cols-2 divide-white/10 rounded-2xl text-white sm:grid-cols-4 sm:divide-x"
-        >
-          {[
-            { k: 'Gadgets rated', v: totalProducts, s: '' },
-            { k: 'Categories', v: CATEGORIES.length, s: '' },
-            { k: 'Rating scale', v: 10, s: '-point' },
-            { k: 'Sponsored scores', v: 0, s: '' },
-          ].map((s) => (
-            <div key={s.k} className="px-4 py-3 text-center sm:py-4">
-              <dd className="font-display text-2xl font-bold tabular-nums sm:text-3xl">
-                <Counter value={s.v} suffix={s.s} />
-              </dd>
-              <dt className="mt-0.5 text-[11px] uppercase tracking-widest text-white/60">{s.k}</dt>
-            </div>
-          ))}
-        </motion.dl>
+        {items.length > 0 && <ShowcaseStage items={items} />}
       </div>
     </section>
+  );
+}
+
+/**
+ * Neon ring + podium that stay put while products take turns on it.
+ * Auto-advances, pauses on hover/focus, and dots let you jump to any product.
+ */
+function ShowcaseStage({ items }: { items: TrendingProduct[] }) {
+  const reduce = useReducedMotion();
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const current = items[index % items.length]!;
+
+  useEffect(() => {
+    if (paused || reduce || items.length < 2) return;
+    const t = window.setTimeout(() => setIndex((i) => (i + 1) % items.length), SHOWCASE_INTERVAL);
+    return () => window.clearTimeout(t);
+  }, [index, paused, reduce, items.length]);
+
+  const ease = [0.16, 1, 0.3, 1] as const;
+
+  return (
+    <motion.div
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 40 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 1, delay: 0.35, ease }}
+      className="relative mx-auto aspect-[1/0.92] w-full max-w-[640px]"
+      onPointerEnter={() => setPaused(true)}
+      onPointerLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+    >
+      {/* Glow pooled behind the ring */}
+      <div aria-hidden="true" className="absolute left-1/2 top-[40%] h-[62%] w-[62%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-700/25 blur-[100px]" />
+
+      {/* Neon ring */}
+      <div
+        aria-hidden="true"
+        className="absolute left-1/2 top-[2%] aspect-square w-[72%] -translate-x-1/2 rounded-full border-[3px] border-violet-50"
+        style={{
+          boxShadow:
+            '0 0 4px 1px #ede9fe, 0 0 16px 3px #a78bfa, 0 0 46px 8px rgba(139,92,246,.6), inset 0 0 4px 1px #ede9fe, inset 0 0 18px 3px rgba(167,139,250,.55)',
+        }}
+      />
+
+      {/* Podium: lower tier, upper tier, rim light */}
+      <div aria-hidden="true" className="absolute bottom-[2%] left-1/2 h-[17%] w-[96%] -translate-x-1/2">
+        <div className="absolute inset-x-0 bottom-0 h-[78%] rounded-[50%] bg-gradient-to-b from-[#3a2470] via-[#1c1138] to-[#0a0616] shadow-[0_40px_90px_-10px_rgba(124,58,237,.6)]" />
+        <div className="absolute inset-x-0 top-[6%] h-[64%] rounded-[50%] bg-[radial-gradient(60%_80%_at_50%_20%,#5a3a9e_0%,#2a1a52_60%,#1a1033_100%)] shadow-[inset_0_2px_0_rgba(221,214,254,.55),0_0_28px_rgba(139,92,246,.45)]" />
+      </div>
+      <div aria-hidden="true" className="absolute bottom-[9%] left-1/2 h-[17%] w-[76%] -translate-x-1/2">
+        <div className="absolute inset-x-0 bottom-0 h-[72%] rounded-[50%] bg-gradient-to-b from-[#4a2f8a] via-[#24164a] to-[#120a24]" />
+        <div className="absolute inset-x-0 top-0 h-[66%] rounded-[50%] bg-[radial-gradient(55%_80%_at_50%_25%,#7c5cd6_0%,#3b2378_50%,#1f1240_100%)] shadow-[inset_0_2px_0_rgba(237,233,254,.75),0_0_36px_rgba(167,139,250,.55)]" />
+        {/* Light flash across the podium every time a product lands */}
+        <motion.div
+          key={`flash-${index}`}
+          className="absolute inset-x-[12%] top-[4%] h-[56%] rounded-[50%] bg-violet-300/40 blur-xl"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 0.9, 0] }}
+          transition={{ duration: 1.1, delay: 0.35, ease: 'easeOut' }}
+        />
+      </div>
+
+      {/* The product on stage */}
+      <div className="absolute bottom-[19%] left-1/2 w-[54%] -translate-x-1/2" style={{ perspective: 1200 }}>
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div
+            key={current.id}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -70, rotateY: -28, scale: 0.85, filter: 'blur(6px)' }}
+            animate={{ opacity: 1, y: 0, rotateY: 0, scale: 1, filter: 'blur(0px)' }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: 30, rotateY: 28, scale: 0.85, filter: 'blur(6px)' }}
+            transition={{ duration: 0.85, ease }}
+          >
+            <motion.div
+              animate={reduce ? undefined : { y: [0, -10, 0] }}
+              transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+            >
+              <Link
+                to={`/p/${current.slug}`}
+                className="focus-ring group block overflow-hidden rounded-[1.75rem] bg-white shadow-[0_30px_60px_-15px_rgba(0,0,0,.7),0_0_50px_-5px_rgba(139,92,246,.55)] ring-1 ring-white/20"
+                aria-label={`${current.name} — ${formatRating(current.averageRating ?? current.score)} out of 10`}
+              >
+                <img
+                  src={mediaUrl(current.imageUrl)}
+                  alt=""
+                  className="aspect-[4/3] w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                />
+              </Link>
+            </motion.div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {/* Name + score tag, swaps in sync with the product */}
+      <div className="absolute right-0 top-[8%] z-10 sm:right-[-2%]">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={current.id}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, x: -12 }}
+            transition={{ duration: 0.5, ease }}
+            className="glass flex items-center gap-3 rounded-2xl py-2.5 pl-4 pr-3 text-white shadow-2xl shadow-black/40"
+          >
+            <span className="min-w-0">
+              <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-200/80">
+                {current.brand}
+              </span>
+              <span className="block max-w-[11rem] truncate font-display text-base font-bold">{current.name}</span>
+            </span>
+            <span className="flex items-center gap-1 rounded-xl bg-white/10 px-2.5 py-1.5 font-display text-lg font-bold tabular-nums">
+              <Star className="h-4 w-4 fill-amber-300 text-amber-300" aria-hidden="true" />
+              {formatRating(current.averageRating ?? current.score)}
+            </span>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {/* Progress dots */}
+      {items.length > 1 && (
+        <div className="absolute inset-x-0 -bottom-3 flex justify-center gap-2" role="tablist" aria-label="Showcased products">
+          {items.map((p, i) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={i === index}
+              aria-label={p.name}
+              onClick={() => setIndex(i)}
+              className="focus-ring relative h-1.5 w-8 overflow-hidden rounded-full bg-white/15"
+            >
+              {i === index && (
+                <motion.span
+                  key={`bar-${index}-${paused}`}
+                  className="absolute inset-y-0 left-0 rounded-full bg-violet-300"
+                  initial={{ width: paused || reduce ? '100%' : '0%' }}
+                  animate={{ width: '100%' }}
+                  transition={{ duration: paused || reduce ? 0 : SHOWCASE_INTERVAL / 1000, ease: 'linear' }}
+                />
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </motion.div>
   );
 }
 
