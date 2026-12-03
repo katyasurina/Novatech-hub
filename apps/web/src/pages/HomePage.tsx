@@ -278,7 +278,9 @@ function Hero() {
               variant="outline"
               className="border-white/15 bg-white/[0.04] text-white hover:border-white/40 hover:bg-white/10 hover:text-white"
             >
-              <Link to="/trending">What&rsquo;s trending</Link>
+              <Link to="/finder">
+                <Wand2 className="h-4 w-4" aria-hidden="true" /> Find my gadget
+              </Link>
             </Button>
           </motion.div>
         </div>

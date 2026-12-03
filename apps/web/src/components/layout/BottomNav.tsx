@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { Flame, GitCompareArrows, Home, LayoutGrid, Search } from 'lucide-react';
+import { Flame, GitCompareArrows, Home, LayoutGrid, Search, Wand2 } from 'lucide-react';
 import { usePaletteStore } from '../../stores/palette';
 import { useCompareStore } from '../../stores/compare';
 import { cn } from '../../lib/cn';
@@ -23,7 +23,7 @@ export function BottomNav() {
         <>
           <span
             className={cn(
-              'relative flex h-7 w-12 items-center justify-center rounded-full transition-all duration-300',
+              'relative flex h-7 w-11 items-center justify-center rounded-full transition-all duration-300',
               isActive && 'bg-indigo-100 dark:bg-indigo-950',
             )}
           >
@@ -49,13 +49,14 @@ export function BottomNav() {
         {item('/', 'Home', Home, true)}
         {item('/catalog', 'Catalog', LayoutGrid)}
         {item('/trending', 'Trending', Flame)}
+        {item('/finder', 'Finder', Wand2)}
         {item('/compare', 'Compare', GitCompareArrows)}
         <button
           type="button"
           onClick={() => setOpen(true)}
           className={cn(TAB, 'text-ink-muted active:text-ink')}
         >
-          <span className="flex h-7 w-12 items-center justify-center">
+          <span className="flex h-7 w-11 items-center justify-center">
             <Search className="h-5 w-5" aria-hidden="true" />
           </span>
           Search
